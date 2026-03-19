@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classifiers Animated — NB vs LR vs SVM</title>
+<style>
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #f8f7f2;
+    color: #1a1a18;
+    margin: 0;
+    padding: 24px 16px;
+    min-height: 100vh;
+  }
+  h2 {
+    text-align: center;
+    font-size: 18px;
+    font-weight: 500;
+    margin-bottom: 20px;
+    color: #1a1a18;
+  }
+  .card {
+    max-width: 600px;
+    margin: 0 auto;
+    background: #fff;
+    border-radius: 16px;
+    padding: 24px;
+    border: 1px solid #e0dfd7;
+  }
+  * { box-sizing: border-box; }
+  .tokens { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 12px 0; }
+  .token {
+    padding: 6px 14px; border-radius: 20px; font-size: 14px; font-weight: 500;
+    border: 1.5px solid #d3d1c7; background: #f1efe8; color: #5f5e5a;
+    transition: all .4s ease;
+  }
+  .token.lit-nb  { background: #E1F5EE; border-color: #1D9E75; color: #085041; transform: scale(1.12); }
+  .token.lit-lr  { background: #EEEDFE; border-color: #534AB7; color: #26215C; transform: scale(1.12); }
+  .token.lit-svm { background: #FAECE7; border-color: #993C1D; color: #4A1B0C; transform: scale(1.12); }
+
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .tab {
+    flex: 1; padding: 10px; border-radius: 8px; cursor: pointer;
+    border: 1.5px solid #d3d1c7; background: #f1efe8;
+    color: #5f5e5a; font-size: 13px; font-weight: 500;
+    text-align: center; transition: all .2s;
+  }
+  .tab.active-nb  { background: #E1F5EE; border-color: #1D9E75; color: #085041; }
+  .tab.active-lr  { background: #EEEDFE; border-color: #534AB7; color: #26215C; }
+  .tab.active-svm { background: #FAECE7; border-color: #993C1D; color: #4A1B0C; }
+
+  .stage { display: none; animation: fadeIn .35s ease; }
+  .stage.active { display: block; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+
+  .calc-row {
+    display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+    border-radius: 8px; margin: 6px 0; font-size: 13px;
+    border: 1px solid #e0dfd7; background: #f8f7f2;
+    opacity: 0; transform: translateX(-12px);
+    transition: opacity .4s ease, transform .4s ease; color: #1a1a18;
+  }
+  .calc-row.show { opacity: 1; transform: translateX(0); }
+  .calc-row .word { font-weight: 500; min-width: 90px; }
+  .calc-row .bar-wrap { flex: 1; height: 8px; border-radius: 4px; background: #d3d1c7; overflow: hidden; }
+  .calc-row .bar { height: 100%; border-radius: 4px; width: 0; transition: width 1s ease .3s; }
+  .bar-nb  { background: #1D9E75; }
+  .bar-lr  { background: #534AB7; }
+  .bar-svm { background: #D85A30; }
+  .calc-row .val { font-size: 12px; color: #5f5e5a; min-width: 50px; text-align: left; }
+
+  .result-box {
+    margin-top: 14px; padding: 12px 16px; border-radius: 10px;
+    font-size: 14px; font-weight: 500; text-align: center;
+    opacity: 0; transition: opacity .5s ease .8s;
+  }
+  .result-box.show { opacity: 1; }
+  .result-nb  { background: #E1F5EE; color: #085041; border: 1.5px solid #1D9E75; }
+  .result-lr  { background: #EEEDFE; color: #26215C; border: 1.5px solid #534AB7; }
+  .result-svm { background: #FAECE7; color: #4A1B0C; border: 1.5px solid #993C1D; }
+
+  .desc { font-size: 12px; color: #5f5e5a; margin: 8px 0 12px; text-align: center; line-height: 1.6; }
+  .run-btn {
+    display: block; margin: 0 auto 12px; padding: 8px 24px;
+    border-radius: 8px; border: none; cursor: pointer; font-size: 13px; font-weight: 500;
+    transition: opacity .2s;
+  }
+  .run-btn:hover { opacity: .8; }
+  .btn-nb  { background: #1D9E75; color: #fff; }
+  .btn-lr  { background: #534AB7; color: #fff; }
+  .btn-svm { background: #D85A30; color: #fff; }
+  .svm-canvas { width: 100%; max-width: 380px; display: block; margin: 0 auto; }
+
+  @media (prefers-color-scheme: dark) {
+    body { background: #1a1a18; color: #e8e6de; }
+    .card { background: #2c2c2a; border-color: #444441; }
+    h2 { color: #e8e6de; }
+    .tab { background: #2c2c2a; border-color: #444441; color: #b4b2a9; }
+    .tab.active-nb  { background:#085041; border-color:#5DCAA5; color:#9FE1CB; }
+    .tab.active-lr  { background:#26215C; border-color:#7F77DD; color:#CECBF6; }
+    .tab.active-svm { background:#4A1B0C; border-color:#D85A30; color:#F5C4B3; }
+    .token { background: #2c2c2a; border-color: #444441; color: #b4b2a9; }
+    .token.lit-nb  { background:#085041; border-color:#5DCAA5; color:#9FE1CB; }
+    .token.lit-lr  { background:#26215C; border-color:#7F77DD; color:#CECBF6; }
+    .token.lit-svm { background:#4A1B0C; border-color:#D85A30; color:#F5C4B3; }
+    .calc-row { background: #2c2c2a; border-color: #444441; color: #e8e6de; }
+    .calc-row .bar-wrap { background: #444441; }
+    .calc-row .val { color: #b4b2a9; }
+    .desc { color: #b4b2a9; }
+    .result-nb  { background:#085041; color:#9FE1CB; border-color:#5DCAA5; }
+    .result-lr  { background:#26215C; color:#CECBF6; border-color:#7F77DD; }
+    .result-svm { background:#4A1B0C; color:#F5C4B3; border-color:#D85A30; }
+  }
+</style>
+</head>
+<body>
+<h2>كيف يفكر كل Classifier؟</h2>
+<div class="card">
+  <div class="tokens" id="tokens">
+    <span class="token" id="t1">كتاب</span>
+    <span class="token" id="t2">رائع</span>
+    <span class="token" id="t3">ممتاز</span>
+    <span class="token" id="t4">جداً</span>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active-nb" onclick="switchTab('nb')">Naive Bayes</div>
+    <div class="tab" onclick="switchTab('lr')">Logistic Regression</div>
+    <div class="tab" onclick="switchTab('svm')">SVM</div>
+  </div>
+
+  <!-- NB -->
+  <div class="stage active" id="stage-nb">
+    <p class="desc">يحسب: ما احتمال أن كل كلمة تنتمي لكل فئة؟ ثم يضرب الاحتمالات</p>
+    <button class="run-btn btn-nb" onclick="runNB()">شغّل الحساب</button>
+    <div class="calc" id="calc-nb">
+      <div class="calc-row" id="nb-r1"><span class="word">كتاب</span><div class="bar-wrap"><div class="bar bar-nb" id="nb-b1"></div></div><span class="val">P = 0.40</span></div>
+      <div class="calc-row" id="nb-r2"><span class="word">رائع</span><div class="bar-wrap"><div class="bar bar-nb" id="nb-b2"></div></div><span class="val">P = 0.85</span></div>
+      <div class="calc-row" id="nb-r3"><span class="word">ممتاز</span><div class="bar-wrap"><div class="bar bar-nb" id="nb-b3"></div></div><span class="val">P = 0.80</span></div>
+      <div class="calc-row" id="nb-r4"><span class="word">جداً</span><div class="bar-wrap"><div class="bar bar-nb" id="nb-b4"></div></div><span class="val">P = 0.55</span></div>
+    </div>
+    <div class="result-box result-nb" id="res-nb">P(5★) = 0.40 × 0.85 × 0.80 × 0.55 = 0.149 → التقييم: 5★</div>
+  </div>
+
+  <!-- LR -->
+  <div class="stage" id="stage-lr">
+    <p class="desc">يضرب كل كلمة في وزنها (weight) ويجمع كل شيء → sigmoid → احتمال</p>
+    <button class="run-btn btn-lr" onclick="runLR()">شغّل الحساب</button>
+    <div class="calc" id="calc-lr">
+      <div class="calc-row" id="lr-r1"><span class="word">كتاب × 0.1</span><div class="bar-wrap"><div class="bar bar-lr" id="lr-b1"></div></div><span class="val">+ 0.10</span></div>
+      <div class="calc-row" id="lr-r2"><span class="word">رائع × 0.8</span><div class="bar-wrap"><div class="bar bar-lr" id="lr-b2"></div></div><span class="val">+ 0.80</span></div>
+      <div class="calc-row" id="lr-r3"><span class="word">ممتاز × 0.9</span><div class="bar-wrap"><div class="bar bar-lr" id="lr-b3"></div></div><span class="val">+ 0.90</span></div>
+      <div class="calc-row" id="lr-r4"><span class="word">جداً × 0.3</span><div class="bar-wrap"><div class="bar bar-lr" id="lr-b4"></div></div><span class="val">+ 0.30</span></div>
+    </div>
+    <div class="result-box result-lr" id="res-lr">score = 2.10 → sigmoid(2.10) = 0.89 → التقييم: 5★</div>
+  </div>
+
+  <!-- SVM -->
+  <div class="stage" id="stage-svm">
+    <p class="desc">يرسم خطاً يفصل الفئات بأكبر هامش ممكن — النقاط القريبة من الخط هي support vectors</p>
+    <button class="run-btn btn-svm" onclick="runSVM()">شغّل الرسم</button>
+    <svg class="svm-canvas" viewBox="0 0 380 220">
+      <rect x="0" y="0" width="380" height="220" fill="none"/>
+      <g id="pts-pos" opacity="0">
+        <circle cx="290" cy="50"  r="8" fill="#1D9E75" opacity=".8"/>
+        <circle cx="310" cy="80"  r="8" fill="#1D9E75" opacity=".8"/>
+        <circle cx="270" cy="70"  r="8" fill="#1D9E75" opacity=".8"/>
+        <circle cx="320" cy="110" r="8" fill="#1D9E75" opacity=".8"/>
+        <circle cx="300" cy="130" r="8" fill="#1D9E75" opacity=".8"/>
+        <text x="330" y="55" font-size="11" fill="#085041" font-family="system-ui">5★</text>
+      </g>
+      <g id="pts-neg" opacity="0">
+        <circle cx="70"  cy="140" r="8" fill="#D85A30" opacity=".8"/>
+        <circle cx="90"  cy="110" r="8" fill="#D85A30" opacity=".8"/>
+        <circle cx="60"  cy="170" r="8" fill="#D85A30" opacity=".8"/>
+        <circle cx="100" cy="160" r="8" fill="#D85A30" opacity=".8"/>
+        <circle cx="80"  cy="190" r="8" fill="#D85A30" opacity=".8"/>
+        <text x="40" y="105" font-size="11" fill="#4A1B0C" font-family="system-ui">1★</text>
+      </g>
+      <line id="margin1" x1="160" y1="20"  x2="220" y2="220" stroke="#534AB7" stroke-width="1" stroke-dasharray="5 4" opacity="0"/>
+      <line id="margin2" x1="200" y1="20"  x2="260" y2="220" stroke="#534AB7" stroke-width="1" stroke-dasharray="5 4" opacity="0"/>
+      <line id="boundary" x1="180" y1="20" x2="240" y2="220" stroke="#534AB7" stroke-width="2.5" opacity="0"/>
+      <circle id="sv1" cx="270" cy="70"  r="13" fill="none" stroke="#534AB7" stroke-width="2" opacity="0"/>
+      <circle id="sv2" cx="90"  cy="110" r="13" fill="none" stroke="#534AB7" stroke-width="2" opacity="0"/>
+      <text id="margin-label" x="148" y="120" font-size="11" fill="#534AB7" font-family="system-ui" opacity="0">الهامش</text>
+      <text id="sv-label" x="248" y="62" font-size="10" fill="#534AB7" font-family="system-ui" opacity="0">support vector</text>
+      <circle id="qpt" cx="260" cy="90" r="10" fill="#EF9F27" opacity="0"/>
+      <text id="qpt-label" x="238" y="82" font-size="10" fill="#633806" font-family="system-ui" opacity="0">النص الجديد</text>
+    </svg>
+    <div class="result-box result-svm" id="res-svm">النص يقع على يمين حد الفصل → يشبه نقاط 5★ → التقييم: 5★</div>
+  </div>
+</div>
+
+<script>
+let currentTab = 'nb';
+
+function switchTab(tab) {
+  currentTab = tab;
+  const tabs = document.querySelectorAll('.tab');
+  tabs[0].className = tab==='nb'  ? 'tab active-nb'  : 'tab';
+  tabs[1].className = tab==='lr'  ? 'tab active-lr'  : 'tab';
+  tabs[2].className = tab==='svm' ? 'tab active-svm' : 'tab';
+  document.querySelectorAll('.stage').forEach(s => s.classList.remove('active'));
+  document.getElementById('stage-' + tab).classList.add('active');
+  resetAll();
+}
+
+function resetAll() {
+  document.querySelectorAll('.calc-row').forEach(r => r.classList.remove('show'));
+  document.querySelectorAll('.bar').forEach(b => b.style.width = '0');
+  document.querySelectorAll('.result-box').forEach(r => r.classList.remove('show'));
+  ['pts-pos','pts-neg','margin1','margin2','boundary','sv1','sv2','margin-label','sv-label','qpt','qpt-label']
+    .forEach(id => { const el = document.getElementById(id); if(el) el.setAttribute('opacity','0'); });
+}
+
+function litTokens(cls) {
+  document.querySelectorAll('.token').forEach(t => { t.className = 'token ' + cls; });
+  setTimeout(() => { document.querySelectorAll('.token').forEach(t => t.className = 'token'); }, 700);
+}
+
+function runNB() {
+  resetAll(); litTokens('lit-nb');
+  [['nb-r1','nb-b1',40],['nb-r2','nb-b2',85],['nb-r3','nb-b3',80],['nb-r4','nb-b4',55]]
+    .forEach(([row,bar,w],i) => {
+      setTimeout(() => {
+        document.getElementById(row).classList.add('show');
+        setTimeout(() => { document.getElementById(bar).style.width = w+'%'; }, 100);
+      }, i * 200);
+    });
+  setTimeout(() => { document.getElementById('res-nb').classList.add('show'); }, 1200);
+}
+
+function runLR() {
+  resetAll(); litTokens('lit-lr');
+  [['lr-r1','lr-b1',10],['lr-r2','lr-b2',80],['lr-r3','lr-b3',90],['lr-r4','lr-b4',30]]
+    .forEach(([row,bar,w],i) => {
+      setTimeout(() => {
+        document.getElementById(row).classList.add('show');
+        setTimeout(() => { document.getElementById(bar).style.width = w+'%'; }, 100);
+      }, i * 200);
+    });
+  setTimeout(() => { document.getElementById('res-lr').classList.add('show'); }, 1200);
+}
+
+function runSVM() {
+  resetAll(); litTokens('lit-svm');
+  [
+    { ids: ['pts-pos','pts-neg'], delay: 100 },
+    { ids: ['margin1','margin2'], delay: 600 },
+    { ids: ['boundary'],          delay: 1000 },
+    { ids: ['sv1','sv2','sv-label','margin-label'], delay: 1400 },
+    { ids: ['qpt','qpt-label'],   delay: 1900 },
+  ].forEach(step => {
+    setTimeout(() => {
+      step.ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.setAttribute('opacity','1');
+      });
+    }, step.delay);
+  });
+  setTimeout(() => { document.getElementById('res-svm').classList.add('show'); }, 2400);
+}
+</script>
+</body>
+</html>
